@@ -1,0 +1,131 @@
+# Building fedora-33-sys-vpn (template)
+
+    1. Install the fedora-33-Minimal Template
+
+From dom0 terminal:
+sudo qubes-dom0-update qubes-template-fedora-33-minimal
+
+    2. Clone the fedora-33-minimal template to f33-sys-vpn
+    
+    3. Update f33-sys-vpn template
+
+From Dom0 terminal:
+qvm-run -u root f33-sys-vpn xterm
+From the new xterm window:
+Change the /etc/yum.repos.d/qubes-r4.repo to include current-testing and security-testing
+Update the template then shut it down
+
+    4. Install additional software
+
+From Dom0 terminal:
+qvm-run -u root f33-sys-vpn xterm
+From the new xterm window
+dnf install qubes-core-agent-passwordless-root
+dnf install openvpn wireguard-tools unzip
+dnf install qubes-core-agent-network-manager NetworkManager-openvpn
+dnf install notification-daemon
+
+    5. Optional steps
+
+If your vpn provider connection file call for update-resolv-conf (protonvpn), you may copy the file to the correct folder in the template.
+
+    6. Shutdown the template
+
+f33-sys-vpn is ready to be used
+
+# Building sys-vpn (openvpn proxy vm) using NordVPN as an example
+
+    1. Create a new app vm
+
+Name and Label: sys-vpn
+Type: Qubes Based on a template (AppVM)
+Template: f33-sys-vpn
+Networking: sys-net
+check: provides network
+check: launch settings after creation
+
+    2. Add a service to the sys-vpn settings
+
+In the setting windows, go to services
+In the textbox enter vpn-handler-openvpn
+Click on the + button and click OK
+Start sys-vpn
+
+    3. Download the required files
+
+Open a app vm console
+wget https://downloads.nordcdn.com/configs/archives/servers/ovpn.zip
+git clone https://github.com/tasket/Qubes-vpn-support
+Copy all downloaded files to sys-vpn
+qvm-copy ovpn.zip
+qvm-copy Qubes-vpn-support
+
+    4. Configure sys-vpn
+
+Open terminal
+sudo mkdir -p /rw/config/vpn
+cd QubesIncoming/[appvmname]/
+sudo cp ovpn.zip /rw/config/vpn/
+cd /rw/config/vpn
+sudo unzip ovpn.zip
+sudo cp 'The server you want to connect to.ovpn' vpn-client.conf
+cd
+cd QubesIncoming/[appvmname]/Qubes-vpn-support
+sudo bash ./install
+Enter username and password when prompted
+Restart sys-vpn
+
+    5. Test and validate
+
+If everything is right, you should get a notification that link is UP
+Configure an app VM to use sys-vpn as the network VM
+Start a browser and try to connect.
+I always do a leak check with a site like https://www.doileak.com
+
+# Building sys-wg (wireguard proxy vm) using Mullvad as an example
+
+    1. Create a new app vm
+
+Name and Label: sys-wg
+Type: Qubes Based on a template (AppVM)
+Template: f33-sys-vpn
+Networking: sys-net
+check: provides network
+check: launch settings after creation
+
+    2. Add a service to the sys-wg settings
+
+In the setting windows, go to services
+In the textbox enter vpn-handler-wg
+Click on the + button and click OK
+Start sys-wg
+
+    3. Download the required files
+
+Open an app vm browser and download a Mullvad configuration file (mullvad-us1.conf)
+Open a console
+git clone https://github.com/tasket/Qubes-vpn-support
+Copy all downloaded files to sys-wg
+qvm-copy mullvad-us1.conf
+qvm-copy Qubes-vpn-support
+
+    4. Configure sys-wg
+
+Open terminal
+sudo mkdir -p /rw/config/vpn
+cd QubesIncoming/[appvmname]/
+sudo cp mullvad-us1.conf /rw/config/vpn/vpn-client.conf
+cd Qubes-vpn-support
+sudo bash ./install
+When prompted for a username and password, leave them blank
+cd /rw/config/qubes-vpn-handler.service.d
+sudo mv 10_wg.conf.example 10_wg.conf
+Restart sys-wg
+
+    5. Test and validate
+
+If everything is right, you should get a notification that link is UP
+Configure an app VM to use sys-wg as the network VM
+Start a browser and try to connect.
+I always do a leak check with a site like https://www.doileak.com
+
